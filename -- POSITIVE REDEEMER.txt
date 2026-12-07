@@ -1,0 +1,366 @@
+--==================================================
+-- TEAHACK | SAB RNG CODE REDEEMER
+-- UI + AUTO REDEEM SYSTEM
+--==================================================
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+-- CONFIGURATION
+local Codes = {
+    "RELEASE",
+    "UPDATE",
+    "FREEPOTION",
+    "THANKS",
+}
+
+local Theme = {
+    Background = Color3.fromRGB(16, 17, 27),
+    Panel = Color3.fromRGB(27, 28, 43),
+    Purple = Color3.fromRGB(145, 85, 255),
+    White = Color3.fromRGB(245, 245, 255),
+    Gray = Color3.fromRGB(145, 145, 165),
+    Green = Color3.fromRGB(80, 230, 145),
+    Red = Color3.fromRGB(255, 90, 100)
+}
+
+local Redeemed = {}
+local AutoEnabled = false
+
+-- CLEANUP
+local Old = PlayerGui:FindFirstChild("TeaHack")
+if Old then Old:Destroy() end
+
+-- GUI HELPERS
+local function Create(class, properties, parent)
+    local object = Instance.new(class)
+
+    for property, value in pairs(properties) do
+        object[property] = value
+    end
+
+    object.Parent = parent
+    return object
+end
+
+local function Round(object, radius)
+    Create("UICorner", {
+        CornerRadius = UDim.new(0, radius)
+    }, object)
+end
+
+local function Animate(object, properties)
+    TweenService:Create(
+        object,
+        TweenInfo.new(0.25, Enum.EasingStyle.Quart),
+        properties
+    ):Play()
+end
+
+-- SCREEN GUI
+local GUI = Create("ScreenGui", {
+    Name = "TeaHack",
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+}, PlayerGui)
+
+-- MAIN WINDOW
+local Main = Create("Frame", {
+    Size = UDim2.fromOffset(430, 390),
+    Position = UDim2.new(0.5, -215, 0.5, -195),
+    BackgroundColor3 = Theme.Background,
+    BorderSizePixel = 0
+}, GUI)
+
+Round(Main, 14)
+
+Create("UIStroke", {
+    Color = Theme.Purple,
+    Thickness = 1.5,
+    Transparency = 0.15
+}, Main)
+
+-- HEADER
+local Header = Create("Frame", {
+    Size = UDim2.new(1, 0, 0, 75),
+    BackgroundColor3 = Theme.Panel,
+    BorderSizePixel = 0
+}, Main)
+
+Round(Header, 14)
+
+Create("TextLabel", {
+    Size = UDim2.new(1, -60, 0, 34),
+    Position = UDim2.fromOffset(18, 8),
+    BackgroundTransparency = 1,
+    Text = "TEAHACK",
+    TextColor3 = Theme.Purple,
+    Font = Enum.Font.GothamBlack,
+    TextSize = 25,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, Header)
+
+Create("TextLabel", {
+    Size = UDim2.new(1, -60, 0, 20),
+    Position = UDim2.fromOffset(20, 43),
+    BackgroundTransparency = 1,
+    Text = "SAB RNG  |  CODE REDEEMER",
+    TextColor3 = Theme.Gray,
+    Font = Enum.Font.Gotham,
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, Header)
+
+-- STATUS
+local Status = Create("TextLabel", {
+    Size = UDim2.new(1, -40, 0, 25),
+    Position = UDim2.fromOffset(20, 88),
+    BackgroundTransparency = 1,
+    Text = "● SYSTEM READY",
+    TextColor3 = Theme.Green,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, Main)
+
+local function SetStatus(text, color)
+    Status.Text = "● " .. text
+    Status.TextColor3 = color or Theme.White
+end
+
+-- CODE INPUT
+local Input = Create("TextBox", {
+    Size = UDim2.new(1, -40, 0, 42),
+    Position = UDim2.fromOffset(20, 125),
+    BackgroundColor3 = Theme.Panel,
+    TextColor3 = Theme.White,
+    PlaceholderText = "Enter redemption code...",
+    PlaceholderColor3 = Theme.Gray,
+    Text = "",
+    ClearTextOnFocus = false,
+    Font = Enum.Font.Gotham,
+    TextSize = 13
+}, Main)
+
+Round(Input, 8)
+
+-- BUTTON FACTORY
+local function Button(text, y, color)
+    local button = Create("TextButton", {
+        Size = UDim2.new(1, -40, 0, 40),
+        Position = UDim2.fromOffset(20, y),
+        BackgroundColor3 = color,
+        Text = text,
+        TextColor3 = Theme.White,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        AutoButtonColor = false
+    }, Main)
+
+    Round(button, 8)
+
+    button.MouseEnter:Connect(function()
+        Animate(button, {
+            BackgroundColor3 = Theme.Purple
+        })
+    end)
+
+    button.MouseLeave:Connect(function()
+        Animate(button, {
+            BackgroundColor3 = color
+        })
+    end)
+
+    return button
+end
+
+local RedeemButton = Button(
+    "REDEEM CODE",
+    180,
+    Theme.Purple
+)
+
+local AutoButton = Button(
+    "AUTO REDEEM: OFF",
+    230,
+    Theme.Panel
+)
+
+-- CODE LIST TITLE
+Create("TextLabel", {
+    Size = UDim2.new(1, -40, 0, 22),
+    Position = UDim2.fromOffset(20, 282),
+    BackgroundTransparency = 1,
+    Text = "AVAILABLE CODES",
+    TextColor3 = Theme.Gray,
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, Main)
+
+-- CODE LIST
+local CodeList = Create("ScrollingFrame", {
+    Size = UDim2.new(1, -40, 0, 48),
+    Position = UDim2.fromOffset(20, 310),
+    BackgroundColor3 = Theme.Panel,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    CanvasSize = UDim2.fromOffset(0, 0)
+}, Main)
+
+Round(CodeList, 8)
+
+local Layout = Create("UIListLayout", {
+    FillDirection = Enum.FillDirection.Horizontal,
+    Padding = UDim.new(0, 6),
+    SortOrder = Enum.SortOrder.LayoutOrder
+}, CodeList)
+
+local function AddCode(code)
+    local button = Create("TextButton", {
+        Size = UDim2.fromOffset(110, 30),
+        BackgroundColor3 = Color3.fromRGB(48, 43, 68),
+        Text = code,
+        TextColor3 = Theme.White,
+        Font = Enum.Font.GothamBold,
+        TextSize = 10
+    }, CodeList)
+
+    Round(button, 6)
+
+    button.MouseButton1Click:Connect(function()
+        Input.Text = code
+    end)
+end
+
+for _, code in ipairs(Codes) do
+    AddCode(code)
+end
+
+Layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    CodeList.CanvasSize = UDim2.fromOffset(
+        Layout.AbsoluteContentSize.X + 10,
+        0
+    )
+end)
+
+-- REDEMPTION FUNCTION
+local function RedeemCode(code)
+    code = tostring(code):match("^%s*(.-)%s*$")
+
+    if code == "" then
+        SetStatus("ENTER A CODE FIRST", Theme.Red)
+        return false
+    end
+
+    if Redeemed[code] then
+        SetStatus("ALREADY SUBMITTED: " .. code, Theme.Gray)
+        return false
+    end
+
+    -- Connect to the documented redemption
+    -- function for your own Roblox experience.
+    -- This does not assume undocumented remotes.
+
+    local redeemEvent = ReplicatedStorage:FindFirstChild("RedeemCode")
+
+    if redeemEvent and redeemEvent:IsA("RemoteEvent") then
+        local success = pcall(function()
+            redeemEvent:FireServer(code)
+        end)
+
+        if success then
+            Redeemed[code] = true
+            SetStatus("CODE SUBMITTED: " .. code, Theme.Green)
+            return true
+        end
+    end
+
+    SetStatus("REDEMPTION INTERFACE NOT CONFIGURED", Theme.Red)
+    return false
+end
+
+-- MANUAL REDEEM
+RedeemButton.MouseButton1Click:Connect(function()
+    RedeemCode(Input.Text)
+end)
+
+-- AUTO REDEEM
+AutoButton.MouseButton1Click:Connect(function()
+    AutoEnabled = not AutoEnabled
+
+    if AutoEnabled then
+        AutoButton.Text = "AUTO REDEEM: ON"
+        AutoButton.BackgroundColor3 = Color3.fromRGB(75, 48, 140)
+
+        SetStatus("AUTO REDEEM STARTED", Theme.Green)
+
+        task.spawn(function()
+            for _, code in ipairs(Codes) do
+                if not AutoEnabled then break end
+
+                RedeemCode(code)
+                task.wait(1)
+            end
+
+            AutoEnabled = false
+            AutoButton.Text = "AUTO REDEEM: OFF"
+            AutoButton.BackgroundColor3 = Theme.Panel
+
+            SetStatus("SCAN COMPLETE", Theme.Gray)
+        end)
+    else
+        AutoButton.Text = "AUTO REDEEM: OFF"
+        AutoButton.BackgroundColor3 = Theme.Panel
+
+        SetStatus("AUTO REDEEM STOPPED", Theme.Gray)
+    end
+end)
+
+-- DRAGGABLE WINDOW
+local Dragging = false
+local DragStart
+local StartPosition
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Dragging = true
+        DragStart = input.Position
+        StartPosition = Main.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if Dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - DragStart
+
+        Main.Position = UDim2.new(
+            StartPosition.X.Scale,
+            StartPosition.X.Offset + delta.X,
+            StartPosition.Y.Scale,
+            StartPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Dragging = false
+    end
+end)
+
+-- OPENING ANIMATION
+Main.Size = UDim2.fromOffset(0, 0)
+
+TweenService:Create(
+    Main,
+    TweenInfo.new(0.5, Enum.EasingStyle.Back),
+    {Size = UDim2.fromOffset(430, 390)}
+):Play()
+
+print("[TeaHack] Interface loaded.")
